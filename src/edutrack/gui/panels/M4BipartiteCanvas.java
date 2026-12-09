@@ -71,6 +71,7 @@ class M4BipartiteCanvas extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth();
             int h = getHeight();
             int nL = leftLabels.length;
@@ -152,7 +153,8 @@ class M4BipartiteCanvas extends JPanel {
                 boolean inCover = coverRight != null && i < coverRight.length && coverRight[i];
                 drawNode(g2, rightX, yR[i], matched, inCover);
                 g2.setColor(matched || matchLeft == null ? GuiTheme.TEXT : GuiTheme.MUTED);
-                g2.drawString(rightLabels[i], rightX + NODE_R + 6, yR[i] + fm.getAscent() / 2 - 1);
+                String s = rightLabels[i];
+                g2.drawString(s, rightX + NODE_R + 6, yR[i] + fm.getAscent() / 2 - 1);
             }
 
             int ly = h - 8;
@@ -179,9 +181,16 @@ class M4BipartiteCanvas extends JPanel {
             }
 
             if (matchLeft == null) {
-                g2.setColor(GuiTheme.MUTED);
                 String hint = "Run Hopcroft-Karp to compute the maximum matching";
-                g2.drawString(hint, Math.max(10, (w - fm.stringWidth(hint)) / 2), h / 2);
+                int tw = fm.stringWidth(hint);
+                int tx = Math.max(10, (w - tw) / 2);
+                int ty = h / 2;
+                g2.setColor(new Color(255, 255, 255, 230));
+                g2.fillRoundRect(tx - 10, ty - fm.getAscent() - 3, tw + 20, fm.getHeight() + 6, 8, 8);
+                g2.setColor(new Color(0xCB, 0xD5, 0xE1));
+                g2.drawRoundRect(tx - 10, ty - fm.getAscent() - 3, tw + 20, fm.getHeight() + 6, 8, 8);
+                g2.setColor(GuiTheme.MUTED);
+                g2.drawString(hint, tx, ty);
             }
         } finally {
             g2.dispose();

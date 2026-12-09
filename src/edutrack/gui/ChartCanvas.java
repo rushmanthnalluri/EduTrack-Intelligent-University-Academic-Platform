@@ -65,6 +65,7 @@ public class ChartCanvas extends JPanel {
         super.paintComponent(g);
         Graphics2D g2 = (Graphics2D) g.create();
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         try {
             int w = getWidth();
             int h = getHeight();
@@ -118,6 +119,7 @@ public class ChartCanvas extends JPanel {
         if (plotW <= 0 || plotH <= 0) {
             return;
         }
+        int availH = Math.max(1, plotH - 26);
         int slot = Math.max(1, plotW / n);
         int barW = Math.max(4, Math.min(56, slot - 8));
         int effectiveStep = labelStep > 0 ? labelStep : Math.max(1, (n + 9) / 10);
@@ -128,7 +130,7 @@ public class ChartCanvas extends JPanel {
 
         for (int tick = 0; tick <= 4; tick++) {
             double ratio = tick / 4.0;
-            int y = bottom - (int) Math.round(ratio * (plotH - 16));
+            int y = bottom - (int) Math.round(ratio * availH);
             g2.setColor(GuiTheme.CARD_BORDER);
             g2.drawLine(left, y, right, y);
             if (tick > 0) {
@@ -139,7 +141,7 @@ public class ChartCanvas extends JPanel {
         }
 
         for (int i = 0; i < n; i++) {
-            int barH = (int) Math.round(values[i] / max * (plotH - 16));
+            int barH = (int) Math.round(values[i] / max * availH);
             int x = left + i * slot + (slot - barW) / 2;
             int y = bottom - barH;
 
@@ -162,7 +164,7 @@ public class ChartCanvas extends JPanel {
             }
         }
         g2.setFont(GuiTheme.BODY);
-        drawTarget(g2, left, right, bottom, plotH, max, false);
+        drawTarget(g2, left, right, bottom, availH, max, false);
     }
 
     private static String fitValue(double v, FontMetrics fm, int maxWidth) {
@@ -192,24 +194,29 @@ public class ChartCanvas extends JPanel {
         FontMetrics fm = g2.getFontMetrics();
 
         int labelW = 60;
+        int maxValW = 38;
         for (int i = 0; i < n; i++) {
             labelW = Math.max(labelW, Math.min(180, fm.stringWidth(labels[i]) + 8));
+            maxValW = Math.max(maxValW, fm.stringWidth(format(values[i])) + 10);
         }
         int left = 14 + labelW;
         int right = w - 14;
-        int plotW = right - left;
+        int plotW = right - left - maxValW;
+        if (plotW <= 0) {
+            plotW = Math.max(1, right - left - 30);
+        }
         int slot = Math.max(1, (bottom - top) / n);
         int barH = Math.max(4, Math.min(26, slot - 6));
 
         g2.setStroke(new BasicStroke(1f));
         for (int tick = 1; tick <= 4; tick++) {
-            int x = left + (int) Math.round((tick / 4.0) * Math.max(1, plotW - 44));
+            int x = left + (int) Math.round((tick / 4.0) * Math.max(1, plotW));
             g2.setColor(GuiTheme.CARD_BORDER);
             g2.drawLine(x, top, x, bottom);
         }
 
         for (int i = 0; i < n; i++) {
-            int barW = (int) Math.round(values[i] / max * Math.max(1, plotW - 44));
+            int barW = (int) Math.round(values[i] / max * Math.max(1, plotW));
             int y = top + i * slot + (slot - barH) / 2;
 
             g2.setColor(GuiTheme.MUTED);
@@ -220,7 +227,7 @@ public class ChartCanvas extends JPanel {
             g2.fill(new Rectangle2D.Double(left, y, Math.max(1, barW), barH));
 
             g2.setColor(GuiTheme.TEXT);
-            String value = fitValue(values[i], fm, Math.max(42, plotW / 5));
+            String value = fitValue(values[i], fm, Math.max(36, maxValW));
             g2.drawString(value, left + barW + 6, y + barH / 2 + 4);
         }
         drawTarget(g2, top, bottom, left, plotW, max, true);
@@ -234,14 +241,14 @@ public class ChartCanvas extends JPanel {
         g2.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER,
                 10f, new float[] { 5f, 4f }, 0f));
         if (!horizontalMode) {
-            int y = base - (int) Math.round(targetLine / max * (span - 16));
+            int y = base - (int) Math.round(targetLine / max * span);
             g2.draw(new Line2D.Double(a, y, b, y));
             if (targetLabel != null) {
                 g2.setFont(GuiTheme.BODY);
                 g2.drawString(targetLabel, a + 4, y - 4);
             }
         } else {
-            int x = base + (int) Math.round(targetLine / max * (span - 44));
+            int x = base + (int) Math.round(targetLine / max * Math.max(1, span));
             g2.draw(new Line2D.Double(x, a, x, b));
             if (targetLabel != null) {
                 g2.setFont(GuiTheme.BODY);

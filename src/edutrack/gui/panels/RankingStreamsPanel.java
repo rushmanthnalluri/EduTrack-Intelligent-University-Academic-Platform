@@ -116,6 +116,8 @@ public class RankingStreamsPanel extends ModulePanel {
         add(header, BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
         add(card("Log", console), BorderLayout.SOUTH);
+
+        runRanking();
     }
 
     /** Keeps Top-N bounds valid after student CRUD changes. */

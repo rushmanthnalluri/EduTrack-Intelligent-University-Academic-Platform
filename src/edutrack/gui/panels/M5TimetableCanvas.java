@@ -134,8 +134,15 @@ public class M5TimetableCanvas extends JComponent {
             double cellW, double cellH) {
         int chipH = 16;
         int gap = 3;
-        int maxChips = Math.max(1, (int) ((cellH - 6 + gap) / (chipH + gap)));
-        int shown = Math.min(courses.size(), maxChips);
+        int moreH = 13;
+        int maxFullChips = Math.max(1, (int) ((cellH - 6 + gap) / (chipH + gap)));
+        int shown;
+        if (courses.size() <= maxFullChips) {
+            shown = courses.size();
+        } else {
+            shown = Math.max(1, (int) ((cellH - 6 - moreH + gap) / (chipH + gap)));
+        }
+
         g2.setFont(new Font("Segoe UI", Font.BOLD, 10));
         FontMetrics fm = g2.getFontMetrics();
         for (int i = 0; i < shown; i++) {

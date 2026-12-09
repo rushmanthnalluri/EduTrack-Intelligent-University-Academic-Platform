@@ -5,6 +5,7 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -77,10 +78,13 @@ public final class BenchmarkArenaPanel extends ModulePanel {
         status.setForeground(GuiTheme.MUTED);
         controls.add(status, BorderLayout.CENTER);
 
+        JScrollPane tableScroll = new JScrollPane(table);
+        tableScroll.setPreferredSize(new Dimension(760, 180));
+
         JPanel center = new JPanel(new BorderLayout(12, 12));
         center.setOpaque(false);
         center.add(chart, BorderLayout.CENTER);
-        center.add(new JScrollPane(table), BorderLayout.SOUTH);
+        center.add(tableScroll, BorderLayout.SOUTH);
         center.add(controls, BorderLayout.NORTH);
 
         add(card("Live benchmark results", center), BorderLayout.CENTER);
@@ -246,7 +250,7 @@ public final class BenchmarkArenaPanel extends ModulePanel {
             setOpaque(true);
             setBackground(GuiTheme.CARD_BG);
             setPreferredSize(new Dimension(760, 360));
-            setMinimumSize(new Dimension(280, 280));
+            setMinimumSize(new Dimension(280, 240));
             setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         }
 
@@ -266,6 +270,7 @@ public final class BenchmarkArenaPanel extends ModulePanel {
             Graphics2D g2 = (Graphics2D) g.create();
             try {
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 g2.setFont(GuiTheme.BODY);
                 if (results.isEmpty()) {
                     g2.setColor(GuiTheme.MUTED);
@@ -273,31 +278,56 @@ public final class BenchmarkArenaPanel extends ModulePanel {
                     return;
                 }
 
-                int width = Math.max(1, getWidth() - 50);
-                int y = 30;
-                for (Map.Entry<String, List<BenchmarkResult>> group : grouped(results).entrySet()) {
+                Map<String, List<BenchmarkResult>> groupedResults = grouped(results);
+                int groupCount = groupedResults.size();
+                int totalRows = results.size();
+                int h = getHeight();
+                int w = getWidth();
+
+                int headerH = 22;
+                int groupGap = Math.max(8, Math.min(16, (h - 20 - groupCount * headerH - totalRows * 20) / Math.max(1, groupCount)));
+                int rowH = Math.max(16, Math.min(26, (h - 24 - groupCount * (headerH + groupGap)) / Math.max(1, totalRows)));
+                int barH = Math.max(8, Math.min(16, rowH - 6));
+
+                int labelX = 14;
+                int maxLabelW = 145;
+                int barStart = labelX + maxLabelW + 10;
+                int valueAreaW = 95;
+                int barAreaW = Math.max(40, w - barStart - valueAreaW - 20);
+                int valueX = barStart + barAreaW + 10;
+
+                int y = 24;
+                for (Map.Entry<String, List<BenchmarkResult>> group : groupedResults.entrySet()) {
                     g2.setColor(GuiTheme.TEXT);
                     g2.setFont(GuiTheme.H2);
-                    g2.drawString(group.getKey(), 12, y);
-                    y += 26;
+                    g2.drawString(group.getKey(), labelX, y);
+                    y += headerH;
 
-                    double max = 1;
-                    for (BenchmarkResult r : group.getValue()) max = Math.max(max, r.medianMicros);
+                    double max = 1.0;
                     for (BenchmarkResult r : group.getValue()) {
-                        int barWidth = (int) Math.max(2, Math.round((r.medianMicros / max) * (width - 220)));
+                        max = Math.max(max, r.medianMicros);
+                    }
+
+                    for (BenchmarkResult r : group.getValue()) {
+                        int barWidth = (int) Math.max(2, Math.round((r.medianMicros / max) * barAreaW));
+                        int barY = y - barH + 2;
+
                         g2.setColor(GuiTheme.ACCENT_SOFT);
-                        g2.fillRoundRect(160, y - 15, width - 190, 20, 8, 8);
+                        g2.fillRoundRect(barStart, barY, barAreaW, barH, 6, 6);
+
                         g2.setColor(GuiTheme.ACCENT);
-                        g2.fillRoundRect(160, y - 15, barWidth, 20, 8, 8);
+                        g2.fillRoundRect(barStart, barY, barWidth, barH, 6, 6);
+
                         g2.setColor(GuiTheme.TEXT);
                         g2.setFont(GuiTheme.SMALL_BOLD);
-                        g2.drawString(r.algorithm, 4, y);
-                        g2.drawString(String.format("%.2f µs", r.medianMicros),
-                                Math.min(getWidth() - 70, 166 + barWidth), y);
-                        y += 32;
+                        FontMetrics fm = g2.getFontMetrics();
+                        g2.drawString(r.algorithm, labelX, y);
+
+                        g2.setColor(GuiTheme.MUTED);
+                        g2.drawString(String.format("%.2f µs", r.medianMicros), valueX, y);
+                        y += rowH;
                     }
-                    y += 18;
-                    if (y > getHeight() - 20) break;
+                    y += groupGap;
                 }
             } finally {
                 g2.dispose();

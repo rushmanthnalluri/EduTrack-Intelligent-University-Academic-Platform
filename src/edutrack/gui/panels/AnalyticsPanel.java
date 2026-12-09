@@ -120,7 +120,7 @@ public class AnalyticsPanel extends ModulePanel {
 
         studentsModel = tableModel("Rank", "Student ID", "Name", "Program", "Events");
         studentsTable = styledTable(studentsModel);
-        int[] widths = { 40, 68, 122, 118, 55 };
+        int[] widths = { 40, 85, 115, 110, 55 };
         for (int c = 0; c < widths.length; c++) {
             studentsTable.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
         }
@@ -164,6 +164,8 @@ public class AnalyticsPanel extends ModulePanel {
             }
             CsvExporter.exportTable(this, studentsTable, "analytics_top_students.csv");
         });
+
+        runAnalytics();
     }
 
     // ------------------------------------------------------------------

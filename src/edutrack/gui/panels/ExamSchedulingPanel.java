@@ -21,10 +21,12 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JSpinner;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.Scrollable;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableModel;
 
 import edutrack.data.DataStore;
@@ -54,6 +56,7 @@ public class ExamSchedulingPanel extends ModulePanel {
     private final JButton minSlotsButton;
     private final JLabel schedStatus;
     private final DefaultTableModel scheduleModel;
+    private final JTable scheduleTable;
     private final M5TimetableCanvas timetableCanvas;
     private final JLabel timetableCaption;
 
@@ -63,6 +66,10 @@ public class ExamSchedulingPanel extends ModulePanel {
     private final JButton vcButton;
     private final JButton vcExactButton;
     private final ConsoleArea vcConsole;
+
+    private int[] lastScheduleSlots;
+    private int lastSlotCount;
+    private boolean[] lastCover;
 
     public ExamSchedulingPanel(DataStore dataStore) {
         super(dataStore);
@@ -99,9 +106,10 @@ public class ExamSchedulingPanel extends ModulePanel {
             "Cross-program mix (10)",
             "Top degree (8)",
             "Top degree (10)",
-            "Top degree (12)"
+            "Top degree (12)",
+            "All courses (20)"
         });
-        slotsSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 12, 1));
+        slotsSpinner = new JSpinner(new SpinnerNumberModel(5, 1, 20, 1));
         solveButton = GuiTheme.primaryButton("Solve with DPLL");
         minSlotsButton = GuiTheme.secondaryButton("Find minimum slots");
         schedStatus = new JLabel();
@@ -112,6 +120,7 @@ public class ExamSchedulingPanel extends ModulePanel {
                 return false;
             }
         };
+        scheduleTable = new JTable(scheduleModel);
         timetableCanvas = new M5TimetableCanvas();
         timetableCaption = new JLabel("Timetable: —");
         timetableCaption.setFont(GuiTheme.BODY);
@@ -164,6 +173,9 @@ public class ExamSchedulingPanel extends ModulePanel {
         }
         rebuildGraphState();
         scheduleModel.setRowCount(0);
+        lastScheduleSlots = null;
+        lastSlotCount = 0;
+        lastCover = null;
         timetableCaption.setText("Timetable: —");
         setStatus(GuiTheme.MUTED, "Scheduling graph refreshed from the live dataset.");
         vcConsole.setText("");
@@ -216,8 +228,11 @@ public class ExamSchedulingPanel extends ModulePanel {
     }
 
     private Component buildBody() {
-        JLabel legend = new JLabel("<html><div style='width: 610px'>Node colour = department · amber ring = vertex-cover nodes · "
-                + "after a SAT solve, colour = assigned exam slot (hover nodes for details)</div></html>");
+        JLabel legend = new JLabel("<html><b>Legend:</b> "
+                + "Active solve = vivid color &amp; <b>S1..Sk</b> tag · "
+                + "<font color='#64748B'><b>Muted grey</b> = not in subset</font> · "
+                + "<font color='#B45309'><b>Amber ring</b> = in vertex cover</font> · "
+                + "Pre-solve = department color</html>");
         legend.setFont(GuiTheme.BODY);
         legend.setForeground(GuiTheme.MUTED);
         legend.setBorder(BorderFactory.createEmptyBorder(8, 2, 0, 2));
@@ -225,46 +240,50 @@ public class ExamSchedulingPanel extends ModulePanel {
         leftInner.setOpaque(false);
         leftInner.add(canvas, BorderLayout.CENTER);
         leftInner.add(legend, BorderLayout.SOUTH);
-        JPanel leftCard = card("Course-Conflict Graph (circular layout, grouped by department)", leftInner);
+        JPanel leftCard = card("Course Conflict Graph", leftInner);
         leftCard.setMinimumSize(new Dimension(420, 320));
 
-        JPanel column = new WidthTrackingPanel();
-        column.setOpaque(false);
-        column.add(buildSchedulingCard());
-        column.add(Box.createVerticalStrut(12));
-        column.add(buildReductionCard());
-        column.add(Box.createVerticalStrut(12));
-        column.add(buildVertexCoverCard());
-        column.add(Box.createVerticalGlue());
-        JScrollPane rightScroll = new JScrollPane(column);
-        rightScroll.setBorder(BorderFactory.createEmptyBorder());
-        rightScroll.getViewport().setBackground(GuiTheme.BG);
-        rightScroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        rightScroll.setPreferredSize(new Dimension(CONTROL_COLUMN_WIDTH, 0));
-        rightScroll.setMinimumSize(new Dimension(300, 200));
+        JTabbedPane tabs = new JTabbedPane();
+        tabs.setFont(GuiTheme.BODY_BOLD);
+        tabs.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
+        tabs.addTab("DPLL Scheduling", buildSchedulingTab());
+        tabs.addTab("Reductions", buildReductionTab());
+        tabs.addTab("Vertex Cover (2-Approx)", buildVertexCoverTab());
 
-        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCard, rightScroll);
-        split.setResizeWeight(0.75);
+        tabs.addChangeListener(e -> {
+            int selected = tabs.getSelectedIndex();
+            if (selected == 0) {
+                canvas.setCover(null);
+                if (lastScheduleSlots != null) {
+                    canvas.setSchedule(lastScheduleSlots, lastSlotCount);
+                }
+            } else if (selected == 2) {
+                if (lastCover != null) {
+                    canvas.setCover(lastCover);
+                }
+            }
+        });
+
+        JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCard, tabs);
+        split.setResizeWeight(0.50);
         split.setBorder(BorderFactory.createEmptyBorder());
         split.setOpaque(false);
         return split;
     }
 
-    private JPanel buildSchedulingCard() {
+    private JPanel buildSchedulingTab() {
         JPanel inner = new JPanel();
         inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));
         inner.setOpaque(false);
 
-        JPanel subsetRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        subsetRow.setOpaque(false);
-        subsetRow.add(new JLabel("Course subset:"));
-        subsetRow.add(subsetCombo);
-
-        JPanel slotRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        slotRow.setOpaque(false);
-        slotRow.add(new JLabel("Exam slots:"));
+        JPanel controlsRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
+        controlsRow.setOpaque(false);
+        controlsRow.add(new JLabel("Course subset:"));
+        controlsRow.add(subsetCombo);
+        controlsRow.add(Box.createHorizontalStrut(6));
+        controlsRow.add(new JLabel("Exam slots:"));
         slotsSpinner.setPreferredSize(new Dimension(56, 26));
-        slotRow.add(slotsSpinner);
+        controlsRow.add(slotsSpinner);
 
         JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
         buttonRow.setOpaque(false);
@@ -274,66 +293,88 @@ public class ExamSchedulingPanel extends ModulePanel {
         schedStatus.setAlignmentX(Component.LEFT_ALIGNMENT);
         schedStatus.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
 
-        JTable table = new JTable(scheduleModel);
-        table.setFont(GuiTheme.BODY);
-        table.setRowHeight(24);
-        JScrollPane tableScroll = new JScrollPane(table);
-        tableScroll.setPreferredSize(new Dimension(280, 110));
+        scheduleTable.setFont(GuiTheme.BODY);
+        scheduleTable.setRowHeight(24);
+        GuiTheme.styleTable(scheduleTable);
+        scheduleTable.getColumnModel().getColumn(0).setPreferredWidth(60);
+        scheduleTable.getColumnModel().getColumn(0).setMaxWidth(75);
+        JScrollPane tableScroll = new JScrollPane(scheduleTable);
+        tableScroll.setPreferredSize(new Dimension(340, 130));
         tableScroll.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        subsetRow.setAlignmentX(Component.LEFT_ALIGNMENT);
-        slotRow.setAlignmentX(Component.LEFT_ALIGNMENT);
+        controlsRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         buttonRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         timetableCaption.setAlignmentX(Component.LEFT_ALIGNMENT);
         timetableCaption.setBorder(BorderFactory.createEmptyBorder(6, 6, 2, 6));
         timetableCanvas.setAlignmentX(Component.LEFT_ALIGNMENT);
-        inner.add(subsetRow);
-        inner.add(slotRow);
+
+        inner.add(controlsRow);
         inner.add(buttonRow);
         inner.add(schedStatus);
         inner.add(tableScroll);
         inner.add(timetableCaption);
         inner.add(timetableCanvas);
-        JPanel c = card("DPLL Exam Scheduling (SAT encoding)", inner);
-        c.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return c;
+
+        JPanel tab = new JPanel(new BorderLayout());
+        tab.setOpaque(false);
+        tab.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        tab.add(inner, BorderLayout.NORTH);
+        return tab;
     }
 
-    private JPanel buildReductionCard() {
-        JPanel inner = new JPanel();
-        inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));
+    private JPanel buildReductionTab() {
+        JPanel inner = new JPanel(new BorderLayout(0, 8));
         inner.setOpaque(false);
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        row.setOpaque(false);
-        row.add(reductionButton);
-        row.setAlignmentX(Component.LEFT_ALIGNMENT);
-        reductionConsole.setAlignmentX(Component.LEFT_ALIGNMENT);
-        inner.add(row);
-        inner.add(reductionConsole);
-        JPanel c = card("Reduction Walkthrough", inner);
-        c.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return c;
+        inner.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+
+        JLabel intro = new JLabel("<html><b>Karp Reductions Chain:</b><br>"
+                + "3-SAT &rarr; CLIQUE &rarr; INDEPENDENT SET &rarr; VERTEX COVER<br>"
+                + "<font color='#64748B'>Transforms boolean satisfiability clauses into graph structure preserving NP-hardness.</font></html>");
+        intro.setFont(GuiTheme.BODY);
+        intro.setBorder(BorderFactory.createEmptyBorder(0, 4, 6, 4));
+
+        JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        buttonRow.setOpaque(false);
+        buttonRow.add(reductionButton);
+
+        top.add(intro);
+        top.add(buttonRow);
+
+        inner.add(top, BorderLayout.NORTH);
+        inner.add(reductionConsole, BorderLayout.CENTER);
+        return inner;
     }
 
-    private JPanel buildVertexCoverCard() {
-        JPanel inner = new JPanel();
-        inner.setLayout(new BoxLayout(inner, BoxLayout.Y_AXIS));
+    private JPanel buildVertexCoverTab() {
+        JPanel inner = new JPanel(new BorderLayout(0, 8));
         inner.setOpaque(false);
-        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        row1.setOpaque(false);
-        row1.add(vcButton);
-        row1.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
-        row2.setOpaque(false);
-        row2.add(vcExactButton);
-        row2.setAlignmentX(Component.LEFT_ALIGNMENT);
-        vcConsole.setAlignmentX(Component.LEFT_ALIGNMENT);
-        inner.add(row1);
-        inner.add(row2);
-        inner.add(vcConsole);
-        JPanel c = card("Vertex-Cover 2-Approximation", inner);
-        c.setAlignmentX(Component.LEFT_ALIGNMENT);
-        return c;
+        inner.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+
+        JPanel top = new JPanel();
+        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
+        top.setOpaque(false);
+
+        JLabel intro = new JLabel("<html><b>2-Approximation for Minimum Vertex Cover:</b><br>"
+                + "Greedily finds a maximal edge matching <i>M</i>. Endpoints of <i>M</i> form a cover &le; 2 &times; OPT.<br>"
+                + "<font color='#64748B'>Guaranteed polynomial-time approximation for an NP-complete minimization problem.</font></html>");
+        intro.setFont(GuiTheme.BODY);
+        intro.setBorder(BorderFactory.createEmptyBorder(0, 4, 6, 4));
+
+        JPanel buttonRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        buttonRow.setOpaque(false);
+        buttonRow.add(vcButton);
+        buttonRow.add(vcExactButton);
+
+        top.add(intro);
+        top.add(buttonRow);
+
+        inner.add(top, BorderLayout.NORTH);
+        inner.add(vcConsole, BorderLayout.CENTER);
+        return inner;
     }
 
     private int[] currentSubset() {
@@ -346,6 +387,13 @@ public class ExamSchedulingPanel extends ModulePanel {
         }
         if (choice == 3) {
             return java.util.Arrays.copyOf(degreeOrder, Math.min(12, graph.n));
+        }
+        if (choice == 4) {
+            int[] all = new int[graph.n];
+            for (int i = 0; i < graph.n; i++) {
+                all[i] = i;
+            }
+            return all;
         }
         return M5NPCompleteness.resolveCodes(graph, M5NPCompleteness.CROSS_PROGRAM_MIX);
     }
@@ -445,6 +493,9 @@ public class ExamSchedulingPanel extends ModulePanel {
             for (int c = 0; c < run.sub.n; c++) {
                 fullSlotOf[run.subset[c]] = run.slotOf[c];
             }
+            lastScheduleSlots = fullSlotOf;
+            lastSlotCount = run.slots;
+            canvas.setCover(null);
             canvas.setSchedule(fullSlotOf, run.slots);
             timetableCanvas.setSchedule(slotToCourses);
             timetableCaption.setText("Timetable: " + run.sub.n + " courses · " + run.slots
@@ -453,12 +504,22 @@ public class ExamSchedulingPanel extends ModulePanel {
                     + run.sub.n + " courses (clique bound " + run.cliqueSize + "; CNF "
                     + run.enc.numVars + " vars / " + run.enc.clauses.size() + " clauses; decisions "
                     + run.result.decisions + "; " + run.solveMs + " ms). Schedule verified.");
+
+            SwingUtilities.invokeLater(() -> {
+                if (scheduleTable.getRowCount() > 0) {
+                    scheduleTable.scrollRectToVisible(scheduleTable.getCellRect(0, 0, true));
+                }
+            });
         } else if (run.result != null && run.result.status == M5DPLLSolver.Status.UNKNOWN) {
+            lastScheduleSlots = null;
+            lastSlotCount = 0;
             canvas.setSchedule(null, 0);
             timetableCanvas.showPlaceholder("Undecided - solver budget exhausted.");
             timetableCaption.setText("Timetable: —");
             setStatus(GuiTheme.ERROR, prefix + "UNDECIDED - DPLL decision budget exhausted.");
         } else {
+            lastScheduleSlots = null;
+            lastSlotCount = 0;
             canvas.setSchedule(null, 0);
             timetableCanvas.showPlaceholder("UNSAT - no feasible timetable.");
             timetableCaption.setText("Timetable: —");
@@ -608,7 +669,8 @@ public class ExamSchedulingPanel extends ModulePanel {
         }, out -> {
             setBusy(false);
             vcConsole.setText((String) out[0]);
-            canvas.setCover((boolean[]) out[1]);
+            lastCover = (boolean[]) out[1];
+            canvas.setCover(lastCover);
         }, solveButton, minSlotsButton, reductionButton, vcButton, vcExactButton);   }
 
     private void runVertexCoverExact() {
@@ -645,7 +707,8 @@ public class ExamSchedulingPanel extends ModulePanel {
         }, out -> {
             setBusy(false);
             vcConsole.setText((String) out[0]);
-            canvas.setCover((boolean[]) out[1]);
+            lastCover = (boolean[]) out[1];
+            canvas.setCover(lastCover);
         }, solveButton, minSlotsButton, reductionButton, vcButton, vcExactButton);   }
 
     private void setBusy(boolean busy) {

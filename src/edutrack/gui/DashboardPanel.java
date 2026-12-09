@@ -30,6 +30,7 @@ public class DashboardPanel extends ModulePanel {
         { "exams", "Exams & Grades", "Course statistics · Toppers · At-risk students · Report cards with GPA" },
         { "analytics", "Activity Analytics", "Action mix, hourly rhythm, top courses & students" },
         { "benchmark-arena", "Benchmark Arena", "Live microsecond races across string, suffix and dynamic-programming algorithms" },
+        { "campus-auditor", "Campus Auditor", "Bitmask Dynamic Programming · Held-Karp O(2^n · n^2) TSP optimal tour" },
         { "reports", "Reports & Transcripts", "Transcripts · grade sheets · department summaries · at-risk reports" },
         { "academic-search", "Academic Search", "KMP · Z-Function · Rabin-Karp · Aho-Corasick" },
         { "document-similarity", "Document Similarity", "Suffix Array · SA-IS · Kasai LCP · Suffix Automaton" },

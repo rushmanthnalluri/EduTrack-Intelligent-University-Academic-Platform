@@ -82,6 +82,7 @@ jobs:
                   capture(robot, "exams", "exams.png");
                   capture(robot, "analytics", "analytics.png");
                   capture(robot, "benchmark-arena", "benchmark-arena.png");
+                  capture(robot, "campus-auditor", "campus-auditor.png");
                   capture(robot, "reports", "reports.png");
                   capture(robot, "search", "search.png");
                   capture(robot, "academic-search", "academic-search.png");

@@ -190,6 +190,7 @@ public class AcademicSearchPanel extends ModulePanel {
                 showError(error);
             }, searchButton);
         });
+        searchButton.doClick();
         return tab;
     }
 

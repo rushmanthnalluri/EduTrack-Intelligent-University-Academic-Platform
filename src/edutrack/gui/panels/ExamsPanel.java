@@ -122,6 +122,21 @@ public class ExamsPanel extends ModulePanel {
         add(header, BorderLayout.NORTH);
         add(tabs, BorderLayout.CENTER);
         add(card("Log", console), BorderLayout.SOUTH);
+
+        tabs.addChangeListener(e -> {
+            int idx = tabs.getSelectedIndex();
+            if (idx == 0 && courseStatsModel.getRowCount() == 0) {
+                runCourseStats();
+            } else if (idx == 1 && toppersModel.getRowCount() == 0) {
+                runToppers();
+            } else if (idx == 2 && atRiskModel.getRowCount() == 0) {
+                runAtRisk();
+            } else if (idx == 3 && reportModel.getRowCount() == 0) {
+                runReportCard();
+            }
+        });
+
+        runCourseStats();
     }
 
     /** Refreshes student selector and Top-N bounds after live CRUD changes. */

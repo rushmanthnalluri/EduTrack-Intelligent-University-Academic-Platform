@@ -66,6 +66,7 @@ public final class CampusAuditorPanel extends ModulePanel {
         pause.addActionListener(e -> canvas.pause());
         reset.addActionListener(e -> canvas.reset());
         speed.addChangeListener(e -> canvas.setSpeed(speed.getValue()));
+        plan.doClick();
     }
 
     private static String formatPath(int[] path) {
@@ -97,8 +98,8 @@ public final class CampusAuditorPanel extends ModulePanel {
             "Computer Science", "Artificial Intelligence", "Data Science",
             "Mathematics", "Electronics", "Cybersecurity"
         };
-        private static final double[] X = {0.15, 0.50, 0.85, 0.74, 0.50, 0.26};
-        private static final double[] Y = {0.30, 0.17, 0.30, 0.76, 0.86, 0.76};
+        private static final double[] X = {0.14, 0.38, 0.60, 0.56, 0.36, 0.14};
+        private static final double[] Y = {0.34, 0.18, 0.32, 0.64, 0.82, 0.72};
         private M3CampusTsp.TourResult tour;
         private int step;
         private double progress;
@@ -166,7 +167,11 @@ public final class CampusAuditorPanel extends ModulePanel {
             super.paintComponent(g);
             Graphics2D g2 = (Graphics2D) g.create();
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth(), h = getHeight();
+
+            g2.setColor(getBackground());
+            g2.fillRect(0, 0, w, h);
 
             g2.setColor(new Color(26,34,52,120));
             for (int x = 0; x < w; x += 40) g2.drawLine(x, 0, x, h);
@@ -219,7 +224,8 @@ public final class CampusAuditorPanel extends ModulePanel {
                 int tw=g2.getFontMetrics().stringWidth(label);
                 g2.drawString(label,cx-tw/2,cy+4);
                 g2.setFont(new Font("Segoe UI",Font.PLAIN,11));
-                g2.drawString(NAMES[i],cx-35,cy+42);
+                int ntw = g2.getFontMetrics().stringWidth(NAMES[i]);
+                g2.drawString(NAMES[i],cx-ntw/2,cy+42);
             }
 
             int mask=0,cost=0,current=-1;
@@ -231,7 +237,7 @@ public final class CampusAuditorPanel extends ModulePanel {
                 }
                 current=tour.path[Math.min(step,tour.path.length-1)];
             }
-            int px=w-300, py=h-125;
+            int px=w-290, py=h-120;
             g2.setColor(new Color(26,34,52,235));
             g2.fillRoundRect(px,py,275,105,12,12);
             g2.setColor(new Color(245,210,165));

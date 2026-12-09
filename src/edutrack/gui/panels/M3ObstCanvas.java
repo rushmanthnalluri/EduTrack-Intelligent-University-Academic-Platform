@@ -91,7 +91,7 @@ public class M3ObstCanvas extends JPanel {
             double xGap = (getWidth() - 2.0 * marginX) / Math.max(1, nodeCount);
             double yGap = Math.min(MAX_LEVEL_GAP,
                     (getHeight() - 2.0 * marginY) / Math.max(1, maxDepth + 1));
-            double nodeW = Math.max(NODE_MIN_WIDTH, Math.min(xGap - 12, NODE_MAX_WIDTH));
+            double nodeW = Math.min(NODE_MAX_WIDTH, Math.max(28, Math.min(xGap - 8, NODE_MIN_WIDTH)));
             g2.setStroke(new BasicStroke(1.4f));
             drawEdges(g2, rootNode, marginX, marginY, xGap, yGap);
             drawNode(g2, rootNode, marginX, marginY, xGap, yGap, nodeW);

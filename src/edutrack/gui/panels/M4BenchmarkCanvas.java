@@ -54,6 +54,7 @@ class M4BenchmarkCanvas extends JPanel {
         Graphics2D g2 = (Graphics2D) g.create();
         try {
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             int w = getWidth();
             int h = getHeight();
             g2.setFont(GuiTheme.BODY);
@@ -61,7 +62,14 @@ class M4BenchmarkCanvas extends JPanel {
             if (!ran) {
                 g2.setColor(GuiTheme.MUTED);
                 String hint = "Run the scaled benchmark to compare Dinic vs Edmonds-Karp";
-                g2.drawString(hint, Math.max(8, (w - fm.stringWidth(hint)) / 2), h / 2);
+                if (fm.stringWidth(hint) <= w - 16) {
+                    g2.drawString(hint, (w - fm.stringWidth(hint)) / 2, h / 2);
+                } else {
+                    String h1 = "Run the scaled benchmark to";
+                    String h2 = "compare Dinic vs Edmonds-Karp";
+                    g2.drawString(h1, Math.max(8, (w - fm.stringWidth(h1)) / 2), h / 2 - 8);
+                    g2.drawString(h2, Math.max(8, (w - fm.stringWidth(h2)) / 2), h / 2 + 10);
+                }
                 return;
             }
 
@@ -71,10 +79,20 @@ class M4BenchmarkCanvas extends JPanel {
                     maxFlow, nodes, edges, speedup);
             g2.setFont(GuiTheme.BODY_BOLD);
             g2.setColor(GuiTheme.TEXT);
-            g2.drawString(caption, Math.max(8, (w - g2.getFontMetrics().stringWidth(caption)) / 2), 18);
+            FontMetrics bfm = g2.getFontMetrics();
+
+            int top = 34;
+            if (bfm.stringWidth(caption) <= w - 16) {
+                g2.drawString(caption, Math.max(8, (w - bfm.stringWidth(caption)) / 2), 18);
+            } else {
+                String c1 = String.format(Locale.US, "Identical max flow %,d on %,d nodes / %,d edges", maxFlow, nodes, edges);
+                String c2 = String.format(Locale.US, "Dinic ≈ %.1fx faster", speedup);
+                g2.drawString(c1, Math.max(8, (w - bfm.stringWidth(c1)) / 2), 16);
+                g2.drawString(c2, Math.max(8, (w - bfm.stringWidth(c2)) / 2), 30);
+                top = 42;
+            }
 
             int baseline = h - 34;
-            int top = 34;
             double maxMs = Math.max(dinicMs, ekMs);
             int barW = Math.min(90, w / 5);
             drawBar(g2, w / 4, barW, baseline, top, dinicMs, maxMs, GuiTheme.ACCENT,

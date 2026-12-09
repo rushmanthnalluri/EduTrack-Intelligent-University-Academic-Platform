@@ -124,6 +124,7 @@ public class ReportsPanel extends ModulePanel {
 
         add(header, BorderLayout.NORTH);
         add(center, BorderLayout.CENTER);
+        previewDepartmentSummary();
     }
 
     /** Refreshes report selectors after Manage Records changes the live dataset. */

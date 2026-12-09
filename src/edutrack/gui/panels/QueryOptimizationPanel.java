@@ -92,7 +92,16 @@ public class QueryOptimizationPanel extends ModulePanel {
         tabs.addTab("Bitmask Explorer", buildBitmaskTab());
         tabs.addTab("Optimal BST", buildObstTab());
         tabs.addTab("2D Alignment Matrix", buildDpMatrixTab());
+        tabs.addChangeListener(e -> {
+            int idx = tabs.getSelectedIndex();
+            if (idx == 1 && mcmModel.getRowCount() == 0) {
+                runMatrixChain();
+            } else if (idx == 3 && (obstCostLabel == null || obstCostLabel.getText().contains("—"))) {
+                runOptimalBst();
+            }
+        });
         add(tabs, BorderLayout.CENTER);
+        queryButton.doClick();
     }
 
     private JPanel buildHeader() {
@@ -125,10 +134,10 @@ public class QueryOptimizationPanel extends ModulePanel {
         controls.setOpaque(false);
         JLabel prompt = new JLabel("Course or student name (typos allowed):");
         prompt.setFont(GuiTheme.BODY);
-        queryField = new JTextField(24);
+        queryField = new JTextField("deepaf", 24);
         queryField.setFont(GuiTheme.BODY);
         queryButton = GuiTheme.primaryButton("Correct Query");
-        queryStatus = new JLabel("Try for example: data structurs");
+        queryStatus = new JLabel("Try e.g. Dve, deepaf, pate, data structurs");
         queryStatus.setFont(GuiTheme.BODY);
         queryStatus.setForeground(GuiTheme.MUTED);
         controls.add(prompt);
@@ -142,6 +151,13 @@ public class QueryOptimizationPanel extends ModulePanel {
         queryModel = tableModel("Rank", "Kind", "Name", "Details", "Levenshtein", "Damerau", "Differs?");
         JTable table = new JTable(queryModel);
         styleTable(table);
+        table.getColumnModel().getColumn(0).setPreferredWidth(50);
+        table.getColumnModel().getColumn(0).setMaxWidth(60);
+        table.getColumnModel().getColumn(1).setPreferredWidth(75);
+        table.getColumnModel().getColumn(1).setMaxWidth(90);
+        table.getColumnModel().getColumn(4).setPreferredWidth(90);
+        table.getColumnModel().getColumn(5).setPreferredWidth(80);
+        table.getColumnModel().getColumn(6).setPreferredWidth(125);
 
         queryGaps = new ConsoleArea(5);
 
@@ -198,7 +214,7 @@ public class QueryOptimizationPanel extends ModulePanel {
                 Candidate c = outcome.ranked.get(i);
                 queryModel.addRow(new Object[] {
                         i + 1, c.kind, c.name, c.info, c.lev, c.dam,
-                        c.dam < c.lev ? "differs (transposition?)" : ""
+                        c.dam < c.lev ? "Yes (saves " + (c.lev - c.dam) + ")" : "No"
                 });
             }
             queryStatus.setText("Scored " + outcome.ranked.size() + " candidates in "
